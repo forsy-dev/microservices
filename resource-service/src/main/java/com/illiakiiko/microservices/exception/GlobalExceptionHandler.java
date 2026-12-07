@@ -35,8 +35,13 @@ public class GlobalExceptionHandler {
         return build("Request body is missing or malformed", HttpStatus.BAD_REQUEST);
     }
 
-    @ExceptionHandler({InvalidRequestException.class, InvalidMp3Exception.class})
-    public ResponseEntity<ApiError> handleInvalid(InvalidRequestException ex) {
+    @ExceptionHandler(InvalidRequestException.class)
+    public ResponseEntity<ApiError> handleInvalidRequest(InvalidRequestException ex) {
+        return build(ex.getMessage(), HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(InvalidMp3Exception.class)
+    public ResponseEntity<ApiError> handleInvalidMp3(InvalidMp3Exception ex) {
         return build(ex.getMessage(), HttpStatus.BAD_REQUEST);
     }
 

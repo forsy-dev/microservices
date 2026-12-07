@@ -14,39 +14,56 @@ import org.springframework.stereotype.Component;
 import org.xml.sax.SAXException;
 import org.xml.sax.helpers.DefaultHandler;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 
 @Component
 public class Mp3MetadataExtractor {
+
+    private static final String INVALID_MP3_MESSAGE = "Invalid MP3 file";
 
     private final Tika tika = new Tika();
 
     public ParsedMp3 extract(byte[] data) {
         String detected = tika.detect(data);
         if (!"audio/mpeg".equals(detected)) {
-            throw new InvalidMp3Exception("Invalid MP3 file");
+            throw new InvalidMp3Exception(INVALID_MP3_MESSAGE);
         }
 
         Metadata metadata = new Metadata();
         try (TikaInputStream tis = TikaInputStream.get(data)) {
             new Mp3Parser().parse(tis, new DefaultHandler(), metadata, new ParseContext());
         } catch (IOException | SAXException | TikaException e) {
-            throw new InvalidMp3Exception("Invalid MP3 file");
+            throw new InvalidMp3Exception(INVALID_MP3_MESSAGE);
         }
 
-        return new ParsedMp3(
-                metadata.get(TikaCoreProperties.TITLE),
-                metadata.get(XMPDM.ARTIST),
-                metadata.get(XMPDM.ALBUM),
-                formatDuration(metadata.get(XMPDM.DURATION)),
-                metadata.get(XMPDM.RELEASE_DATE));
+        String name = metadata.get(TikaCoreProperties.TITLE);
+        String artist = metadata.get(XMPDM.ARTIST);
+        String album = metadata.get(XMPDM.ALBUM);
+        String duration = formatDuration(metadata.get(XMPDM.DURATION));
+        String year = metadata.get(XMPDM.RELEASE_DATE);
+
+        requirePresent(name, artist, album, duration, year);
+
+        return new ParsedMp3(name, artist, album, duration, year);
     }
 
     private String formatDuration(String rawSeconds) {
-        if (rawSeconds == null) return null;
-        long total = Math.round(Double.parseDouble(rawSeconds));
-        return String.format("%02d:%02d", total / 60, total % 60);
+        if (rawSeconds == null || rawSeconds.isBlank()) {
+            return null;
+        }
+        try {
+            long total = Math.round(Double.parseDouble(rawSeconds));
+            return String.format("%02d:%02d", total / 60, total % 60);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private void requirePresent(String... values) {
+        for (String value : values) {
+            if (value == null || value.isBlank()) {
+                throw new InvalidMp3Exception(INVALID_MP3_MESSAGE);
+            }
+        }
     }
 }
